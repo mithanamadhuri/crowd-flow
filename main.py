@@ -1,9 +1,15 @@
 
+import os
+import pg8000
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
-import sqlite3
 from datetime import datetime
+from dotenv import load_dotenv
+
+load_dotenv()
+
+DATABASE_URL = os.getenv("DATABASE_URL")
 
 app = FastAPI(
     title="CrowdFlow API",
@@ -19,31 +25,24 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# Database connection
+
+# PostgreSQL database connection
 def get_db_connection():
-    connection = sqlite3.connect("crowdflow.db")
-    connection.row_factory = sqlite3.Row
-    return connection
+    if not DATABASE_URL:
+        raise RuntimeError("DATABASE_URL is missing in .env file")
 
+    from urllib.parse import urlparse, unquote
 
-# Create database table
-def create_table():
-    connection = get_db_connection()
+    parsed = urlparse(DATABASE_URL)
 
-    connection.execute("""
-        CREATE TABLE IF NOT EXISTS reports (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            location TEXT NOT NULL,
-            crowd_level TEXT NOT NULL,
-            created_at TEXT NOT NULL
-        )
-    """)
-
-    connection.commit()
-    connection.close()
-
-
-create_table()
+    return pg8000.connect(
+        host=parsed.hostname,
+        port=parsed.port or 5432,
+        database=parsed.path.lstrip("/"),
+        user=unquote(parsed.username),
+        password=unquote(parsed.password),
+        ssl_context=True
+    )
 
 
 # Report data format
@@ -76,51 +75,81 @@ def health_check():
     return {"status": "healthy"}
 
 
-# Save report into SQLite
+# Save report into Neon PostgreSQL
 @app.post("/reports")
 def create_report(report: CrowdReport):
-
     connection = get_db_connection()
 
-    cursor = connection.execute(
-        """
-        INSERT INTO reports
-        (location, crowd_level, created_at)
-        VALUES (?, ?, ?)
-        """,
-        (
-            report.location,
-            report.crowd_level,
-            datetime.now().isoformat()
+    try:
+        cursor = connection.cursor()
+
+        cursor.execute(
+            """
+            INSERT INTO public.reports
+            (location, crowd_level, created_at)
+            VALUES (%s, %s, %s)
+            RETURNING id
+            """,
+            (
+                report.location,
+                report.crowd_level,
+                datetime.now().isoformat()
+            )
         )
-    )
 
-    report_id = cursor.lastrowid
+        report_id = cursor.fetchone()[0]
 
-    connection.commit()
-    connection.close()
+        connection.commit()
+        cursor.close()
 
-    return {
-        "message": "Report saved successfully!",
-        "report_id": report_id,
-        "location": report.location,
-        "crowd_level": report.crowd_level
-    }
+        return {
+            "message": "Report saved successfully!",
+            "report_id": report_id,
+            "location": report.location,
+            "crowd_level": report.crowd_level
+        }
+
+    except Exception:
+        connection.rollback()
+        raise
+
+    finally:
+        connection.close()
 
 
 # Retrieve all reports
 @app.get("/reports")
 def get_reports():
-
     connection = get_db_connection()
 
-    rows = connection.execute(
-        "SELECT * FROM reports ORDER BY id DESC"
-    ).fetchall()
+    try:
+        cursor = connection.cursor()
 
-    connection.close()
+        cursor.execute(
+            """
+            SELECT id, location, crowd_level, created_at
+            FROM public.reports
+            ORDER BY id DESC
+            """
+        )
 
-    return {
-        "total_reports": len(rows),
-        "reports": [dict(row) for row in rows]
-    }
+        rows = cursor.fetchall()
+        cursor.close()
+
+        reports = [
+            {
+                "id": row[0],
+                "location": row[1],
+                "crowd_level": row[2],
+                "created_at": row[3]
+            }
+            for row in rows
+        ]
+
+        return {
+            "total_reports": len(reports),
+            "reports": reports
+        }
+
+    finally:
+        connection.close()

@@ -1,3 +1,4 @@
+
 let selectedLocation = "";
 
 const API_URL = "http://127.0.0.1:8000";
@@ -45,6 +46,7 @@ async function submitReport() {
         }
 
         const result = await response.json();
+
         await loadDashboard();
 
         message.textContent =
@@ -60,9 +62,11 @@ async function submitReport() {
     } catch (error) {
         message.textContent =
             "Could not connect to CrowdFlow backend. Please try again.";
+
         console.error(error);
     }
 }
+
 async function loadDashboard() {
     try {
         const response = await fetch(`${API_URL}/reports`);
@@ -108,60 +112,8 @@ async function loadDashboard() {
                 statusElement.textContent =
                     "Status: " + locationReports[0].crowd_level;
             } else {
-                statusElement.textContent = "Status: No reports yet";
-            }
-        }
-
-    } catch (error) {
-        console.error("Dashboard error:", error);
-    }
-}
-async function loadDashboard() {
-    try {
-        const response = await fetch(`${API_URL}/reports`);
-
-        if (!response.ok) {
-            throw new Error("Could not load reports");
-        }
-
-        const data = await response.json();
-
-        const locations = {
-            "Canteen": {
-                status: "canteen-status",
-                count: "canteen-count"
-            },
-            "Library": {
-                status: "library-status",
-                count: "library-count"
-            },
-            "Admin Office": {
-                status: "admin-status",
-                count: "admin-count"
-            }
-        };
-
-        for (const location in locations) {
-            const locationReports = data.reports.filter(
-                report => report.location === location
-            );
-
-            const statusElement = document.getElementById(
-                locations[location].status
-            );
-
-            const countElement = document.getElementById(
-                locations[location].count
-            );
-
-            countElement.textContent =
-                "Reports received: " + locationReports.length;
-
-            if (locationReports.length > 0) {
                 statusElement.textContent =
-                    "Status: " + locationReports[0].crowd_level;
-            } else {
-                statusElement.textContent = "Status: No reports yet";
+                    "Status: No reports yet";
             }
         }
 
@@ -172,6 +124,7 @@ async function loadDashboard() {
 
 // Load saved reports when the website opens
 loadDashboard();
+
 // Automatically select location from QR URL
 window.addEventListener("DOMContentLoaded", () => {
     const params = new URLSearchParams(window.location.search);

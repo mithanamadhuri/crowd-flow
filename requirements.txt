@@ -1,3 +1,6 @@
+
 fastapi
 uvicorn
 qrcode[pil]
+pg8000
+python-dotenv
