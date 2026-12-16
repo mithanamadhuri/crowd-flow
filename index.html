@@ -1,0 +1,86 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CrowdFlow | Campus Crowd Intelligence</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+    <header>
+        <h1>🌐 CrowdFlow</h1>
+        <p>Know the crowd. Plan your time.</p>
+    </header>
+
+    <main>
+        <section class="welcome">
+            <h2>Campus Crowd Monitor</h2>
+            <p>Check crowd levels before visiting campus facilities.</p>
+        </section>
+
+        <section class="locations">
+            <h2>Campus Locations</h2>
+
+            <div class="location-container">
+
+                <div class="location-card">
+                    <h3>🍽️ Canteen</h3>
+                    <p id="canteen-status">Status: No reports yet</p>
+                    <p id="canteen-count">Reports received: 0</p>
+                    <button onclick="selectLocation('Canteen')">
+                        Report Crowd
+                    </button>
+                </div>
+
+                <div class="location-card">
+                    <h3>📚 Library</h3>
+                    <p id="library-status">Status: No reports yet</p>
+                    <p id="library-count">Reports received: 0</p>
+                    <button onclick="selectLocation('Library')">
+                        Report Crowd
+                    </button>
+                </div>
+
+                <div class="location-card">
+                    <h3>🏢 Admin Office</h3>
+                    <p id="admin-status">Status: No reports yet</p>
+                    <p id="admin-count">Reports received: 0</p>
+                    <button onclick="selectLocation('Admin Office')">
+                        Report Crowd
+                    </button>
+                </div>
+
+            </div>
+        </section>
+
+        <section class="report-section">
+            <h2>Submit a Crowd Report</h2>
+
+            <p id="selected-location">
+                Select a location above.
+            </p>
+
+            <label for="crowd-level">Current crowd level:</label>
+
+            <select id="crowd-level">
+                <option value="">Choose crowd level</option>
+                <option value="Low">Low</option>
+                <option value="Moderate">Moderate</option>
+                <option value="High">High</option>
+            </select>
+
+            <button onclick="submitReport()">Submit Report</button>
+
+            <p id="message"></p>
+        </section>
+    </main>
+
+    <footer>
+        <p>© 2026 CrowdFlow | Campus Crowd Intelligence System</p>
+    </footer>
+
+    <script src="script.js"></script>
+</body>
+</html>
