@@ -19,17 +19,23 @@ app = FastAPI(
     version="1.0"
 )
 
+# CORS Security Configuration
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=[
+        "https://yellow-math-b087.mithanamadhuri.workers.dev",
+        "http://127.0.0.1:5500",
+        "http://localhost:5500"
+    ],
     allow_credentials=False,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_methods=["GET", "POST"],
+    allow_headers=["Content-Type"]
 )
 
 
-# Database connection
+# Database Connection
 def get_db_connection():
+
     if not DATABASE_URL:
         raise RuntimeError("DATABASE_URL is missing")
 
@@ -45,7 +51,7 @@ def get_db_connection():
     )
 
 
-# Report data format
+# Report Data Format
 class CrowdReport(BaseModel):
     location: str
     crowd_level: str
@@ -54,15 +60,17 @@ class CrowdReport(BaseModel):
 # Home
 @app.get("/")
 def home():
+
     return {
         "message": "Welcome to CrowdFlow Backend!",
         "status": "Running successfully"
     }
 
 
-# Available locations
+# Available Locations
 @app.get("/locations")
 def get_locations():
+
     return {
         "locations": [
             "Canteen",
@@ -72,13 +80,16 @@ def get_locations():
     }
 
 
-# Health check
+# Health Check
 @app.get("/health")
 def health_check():
-    return {"status": "healthy"}
+
+    return {
+        "status": "healthy"
+    }
 
 
-# Submit a crowd report
+# Submit a Crowd Report
 @app.post("/reports")
 def create_report(report: CrowdReport):
 
@@ -109,6 +120,7 @@ def create_report(report: CrowdReport):
     connection = get_db_connection()
 
     try:
+
         cursor = connection.cursor()
 
         cursor.execute(
@@ -138,20 +150,23 @@ def create_report(report: CrowdReport):
         }
 
     except Exception:
+
         connection.rollback()
         raise
 
     finally:
+
         connection.close()
 
 
-# Retrieve all reports and calculate crowd status
+# Retrieve Reports and Calculate Crowd Status
 @app.get("/reports")
 def get_reports():
 
     connection = get_db_connection()
 
     try:
+
         cursor = connection.cursor()
 
         cursor.execute("""
@@ -176,9 +191,21 @@ def get_reports():
         cutoff = now - timedelta(minutes=15)
 
         counts_by_location = {
-            "Canteen": {"Low": 0, "Moderate": 0, "High": 0},
-            "Library": {"Low": 0, "Moderate": 0, "High": 0},
-            "Admin Office": {"Low": 0, "Moderate": 0, "High": 0}
+            "Canteen": {
+                "Low": 0,
+                "Moderate": 0,
+                "High": 0
+            },
+            "Library": {
+                "Low": 0,
+                "Moderate": 0,
+                "High": 0
+            },
+            "Admin Office": {
+                "Low": 0,
+                "Moderate": 0,
+                "High": 0
+            }
         }
 
         for report in reports:
@@ -194,19 +221,23 @@ def get_reports():
                 continue
 
             try:
+
                 report_time = datetime.fromisoformat(
                     str(created_at).replace("Z", "+00:00")
                 )
 
                 if report_time.tzinfo is None:
+
                     report_time = report_time.replace(
                         tzinfo=timezone.utc
                     )
 
                 if cutoff <= report_time <= now:
+
                     counts_by_location[location][level] += 1
 
             except (ValueError, TypeError):
+
                 continue
 
         crowd_summary = []
@@ -216,14 +247,22 @@ def get_reports():
             total = sum(counts.values())
 
             if total == 0:
+
                 level = "No recent reports"
 
             else:
-                majority = max(counts, key=counts.get)
+
+                majority = max(
+                    counts,
+                    key=counts.get
+                )
 
                 if counts[majority] > total / 2:
+
                     level = majority
+
                 else:
+
                     level = "Mixed reports"
 
             crowd_summary.append({
@@ -242,4 +281,5 @@ def get_reports():
         }
 
     finally:
+
         connection.close()
