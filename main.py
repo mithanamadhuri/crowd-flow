@@ -1,23 +1,59 @@
 
 import os
+import time
 import pg8000
 
-from fastapi import FastAPI, HTTPException
-from fastapi.middleware.cors import CORSMiddleware
-from pydantic import BaseModel
+from collections import defaultdict
 from datetime import datetime, timezone, timedelta
-from dotenv import load_dotenv
 from urllib.parse import urlparse, unquote
 
+from dotenv import load_dotenv
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.middleware.cors import CORSMiddleware
+from pydantic import BaseModel
+
+
+# Load environment variables
 load_dotenv()
 
 DATABASE_URL = os.getenv("DATABASE_URL")
 
+
+# Rate Limiting Configuration
+submission_times = defaultdict(list)
+
+RATE_LIMIT = 5
+RATE_WINDOW = 60
+
+
+def is_rate_limited(client_ip):
+
+    current_time = time.time()
+
+    recent_requests = [
+        timestamp
+        for timestamp in submission_times[client_ip]
+        if current_time - timestamp < RATE_WINDOW
+    ]
+
+    if len(recent_requests) >= RATE_LIMIT:
+
+        submission_times[client_ip] = recent_requests
+        return True
+
+    recent_requests.append(current_time)
+    submission_times[client_ip] = recent_requests
+
+    return False
+
+
+# FastAPI Application
 app = FastAPI(
     title="CrowdFlow API",
     description="Campus Crowd Intelligence System",
     version="1.0"
 )
+
 
 # CORS Security Configuration
 app.add_middleware(
@@ -91,7 +127,7 @@ def health_check():
 
 # Submit a Crowd Report
 @app.post("/reports")
-def create_report(report: CrowdReport):
+def create_report(report: CrowdReport, request: Request):
 
     allowed_locations = [
         "Canteen",
@@ -105,18 +141,37 @@ def create_report(report: CrowdReport):
         "High"
     ]
 
+    # Validate location
     if report.location not in allowed_locations:
+
         raise HTTPException(
             status_code=400,
             detail="Invalid location"
         )
 
+    # Validate crowd level
     if report.crowd_level not in allowed_levels:
+
         raise HTTPException(
             status_code=400,
             detail="Invalid crowd level"
         )
 
+    # Rate Limiting
+    client_ip = (
+        request.client.host
+        if request.client
+        else "unknown"
+    )
+
+    if is_rate_limited(client_ip):
+
+        raise HTTPException(
+            status_code=429,
+            detail="Too many reports. Please wait before submitting again."
+        )
+
+    # Database operation
     connection = get_db_connection()
 
     try:
@@ -161,6 +216,7 @@ def create_report(report: CrowdReport):
 
 # Retrieve Reports and Calculate Crowd Status
 @app.get("/reports")
+
 def get_reports():
 
     connection = get_db_connection()
