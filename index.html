@@ -18,17 +18,27 @@
         <section class="welcome">
             <h2>Campus Crowd Monitor</h2>
             <p>Check crowd levels before visiting campus facilities.</p>
+            <div class="dashboard-info">
+                <span>📡 Student-powered campus updates</span>
+                <span id="last-updated">Loading latest updates...</span>
+            </div>
         </section>
 
         <section class="locations">
-            <h2>Campus Locations</h2>
+            <h2>Campus Live Overview</h2>
+            <p class="section-description">
+                Crowd estimates based on reports received in the last 15 minutes.
+            </p>
 
             <div class="location-container">
 
                 <div class="location-card">
                     <h3>🍽️ Canteen</h3>
-                    <p id="canteen-status">Status: No reports yet</p>
-                    <p id="canteen-count">Reports received: 0</p>
+                    <p class="status-label">Current crowd status</p>
+                    <p id="canteen-status" class="status-value">Loading...</p>
+                    <p id="canteen-count">Recent reports: 0</p>
+                    <p id="canteen-latest" class="latest-report">Latest report: --</p>
+                    <p id="canteen-confidence" class="confidence">Awaiting reports</p>
                     <button onclick="selectLocation('Canteen')">
                         Report Crowd
                     </button>
@@ -36,8 +46,11 @@
 
                 <div class="location-card">
                     <h3>📚 Library</h3>
-                    <p id="library-status">Status: No reports yet</p>
-                    <p id="library-count">Reports received: 0</p>
+                    <p class="status-label">Current crowd status</p>
+                    <p id="library-status" class="status-value">Loading...</p>
+                    <p id="library-count">Recent reports: 0</p>
+                    <p id="library-latest" class="latest-report">Latest report: --</p>
+                    <p id="library-confidence" class="confidence">Awaiting reports</p>
                     <button onclick="selectLocation('Library')">
                         Report Crowd
                     </button>
@@ -45,8 +58,11 @@
 
                 <div class="location-card">
                     <h3>🏢 Admin Office</h3>
-                    <p id="admin-status">Status: No reports yet</p>
-                    <p id="admin-count">Reports received: 0</p>
+                    <p class="status-label">Current crowd status</p>
+                    <p id="admin-status" class="status-value">Loading...</p>
+                    <p id="admin-count">Recent reports: 0</p>
+                    <p id="admin-latest" class="latest-report">Latest report: --</p>
+                    <p id="admin-confidence" class="confidence">Awaiting reports</p>
                     <button onclick="selectLocation('Admin Office')">
                         Report Crowd
                     </button>
@@ -54,8 +70,54 @@
 
             </div>
         </section>
+          
+<section class="analytics-section">
+    <h2>📊 Crowd Analytics</h2>
+    <p class="section-description">
+        Insights based on all student-submitted crowd reports.
+    </p>
 
-        <section class="report-section">
+    <div class="analytics-container">
+
+        <div class="analytics-card">
+            <h3>Total Reports</h3>
+            <p id="total-reports">0</p>
+        </div>
+
+        <div class="analytics-card">
+            <h3>Most Reported Location</h3>
+            <p id="most-reported">Calculating...</p>
+        </div>
+
+        <div class="analytics-card">
+            <h3>Low Crowd Reports</h3>
+            <p id="low-reports">0</p>
+        </div>
+
+        <div class="analytics-card">
+            <h3>Moderate Crowd Reports</h3>
+            <p id="moderate-reports">0</p>
+        </div>
+
+        <div class="analytics-card">
+            <h3>High Crowd Reports</h3>
+            <p id="high-reports">0</p>
+        </div>
+
+        <div class="analytics-card">
+            <h3>Busiest Reporting Hour</h3>
+            <p id="peak-hour">Calculating...</p>
+        </div>
+
+    </div>
+
+    <p class="analytics-note">
+        These statistics represent submitted reports, not verified
+        campus occupancy or actual visitor counts.
+    </p>
+</section>
+
+        <section class="report-section" id="report-section">
             <h2>Submit a Crowd Report</h2>
 
             <p id="selected-location">
@@ -74,6 +136,18 @@
             <button onclick="submitReport()">Submit Report</button>
 
             <p id="message"></p>
+        </section>
+
+        <section class="transparency">
+            <h3>ℹ️ How CrowdFlow works</h3>
+            <p>
+                Crowd levels are estimates based on student-submitted reports.
+                They are not verified real-time people counts.
+            </p>
+            <p>
+                More recent reports can provide a better indication of current
+                conditions. Always check the report count and latest update.
+            </p>
         </section>
     </main>
 
