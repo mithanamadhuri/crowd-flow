@@ -1,11 +1,13 @@
 
 import os
 import pg8000
-from fastapi import FastAPI
+
+from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
-from datetime import datetime
+from datetime import datetime, timezone, timedelta
 from dotenv import load_dotenv
+from urllib.parse import urlparse, unquote
 
 load_dotenv()
 
@@ -26,12 +28,10 @@ app.add_middleware(
 )
 
 
-# PostgreSQL database connection
+# Database connection
 def get_db_connection():
     if not DATABASE_URL:
-        raise RuntimeError("DATABASE_URL is missing in .env file")
-
-    from urllib.parse import urlparse, unquote
+        raise RuntimeError("DATABASE_URL is missing")
 
     parsed = urlparse(DATABASE_URL)
 
@@ -51,6 +51,7 @@ class CrowdReport(BaseModel):
     crowd_level: str
 
 
+# Home
 @app.get("/")
 def home():
     return {
@@ -59,6 +60,7 @@ def home():
     }
 
 
+# Available locations
 @app.get("/locations")
 def get_locations():
     return {
@@ -70,14 +72,40 @@ def get_locations():
     }
 
 
+# Health check
 @app.get("/health")
 def health_check():
     return {"status": "healthy"}
 
 
-# Save report into Neon PostgreSQL
+# Submit a crowd report
 @app.post("/reports")
 def create_report(report: CrowdReport):
+
+    allowed_locations = [
+        "Canteen",
+        "Library",
+        "Admin Office"
+    ]
+
+    allowed_levels = [
+        "Low",
+        "Moderate",
+        "High"
+    ]
+
+    if report.location not in allowed_locations:
+        raise HTTPException(
+            status_code=400,
+            detail="Invalid location"
+        )
+
+    if report.crowd_level not in allowed_levels:
+        raise HTTPException(
+            status_code=400,
+            detail="Invalid crowd level"
+        )
+
     connection = get_db_connection()
 
     try:
@@ -93,7 +121,7 @@ def create_report(report: CrowdReport):
             (
                 report.location,
                 report.crowd_level,
-                datetime.now().isoformat()
+                datetime.now(timezone.utc).isoformat()
             )
         )
 
@@ -117,24 +145,22 @@ def create_report(report: CrowdReport):
         connection.close()
 
 
-# Retrieve all reports
+# Retrieve all reports and calculate crowd status
 @app.get("/reports")
 def get_reports():
+
     connection = get_db_connection()
 
     try:
         cursor = connection.cursor()
 
-        cursor.execute(
-            """
+        cursor.execute("""
             SELECT id, location, crowd_level, created_at
             FROM public.reports
             ORDER BY id DESC
-            """
-        )
+        """)
 
         rows = cursor.fetchall()
-        cursor.close()
 
         reports = [
             {
@@ -146,9 +172,73 @@ def get_reports():
             for row in rows
         ]
 
+        now = datetime.now(timezone.utc)
+        cutoff = now - timedelta(minutes=15)
+
+        counts_by_location = {
+            "Canteen": {"Low": 0, "Moderate": 0, "High": 0},
+            "Library": {"Low": 0, "Moderate": 0, "High": 0},
+            "Admin Office": {"Low": 0, "Moderate": 0, "High": 0}
+        }
+
+        for report in reports:
+
+            location = report["location"]
+            level = report["crowd_level"]
+            created_at = report["created_at"]
+
+            if location not in counts_by_location:
+                continue
+
+            if level not in counts_by_location[location]:
+                continue
+
+            try:
+                report_time = datetime.fromisoformat(
+                    str(created_at).replace("Z", "+00:00")
+                )
+
+                if report_time.tzinfo is None:
+                    report_time = report_time.replace(
+                        tzinfo=timezone.utc
+                    )
+
+                if cutoff <= report_time <= now:
+                    counts_by_location[location][level] += 1
+
+            except (ValueError, TypeError):
+                continue
+
+        crowd_summary = []
+
+        for location, counts in counts_by_location.items():
+
+            total = sum(counts.values())
+
+            if total == 0:
+                level = "No recent reports"
+
+            else:
+                majority = max(counts, key=counts.get)
+
+                if counts[majority] > total / 2:
+                    level = majority
+                else:
+                    level = "Mixed reports"
+
+            crowd_summary.append({
+                "location": location,
+                "crowd_level": level,
+                "total_recent_reports": total,
+                "counts": counts
+            })
+
+        cursor.close()
+
         return {
             "total_reports": len(reports),
-            "reports": reports
+            "reports": reports,
+            "crowd_summary": crowd_summary
         }
 
     finally:
